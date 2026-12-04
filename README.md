@@ -1,17 +1,42 @@
 # Coy Discover
 
-An independent, mobile-first take-home prototype made with Next.js, React, and a local server-side JSON data store. The demo uses 32 fictional adult profiles with local illustrations and one demo account with no sign-in.
+Coy Discover is a mobile-first swipe demo built with Next.js. It starts with 32 fictional adult profiles, local illustrations, and a demo user. Open Discover and start swiping without signing in.
 
 ## Run locally
 
-Requires Node.js 20.9+ and npm. Run these commands from the repository root (the `coy-discover` folder in the ZIP).
+Use Node.js 20.9 or later. Run these commands from the directory containing `package.json`.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Stop the dev server before starting production on the same port.
+Open http://localhost:3000.
+
+## Try a match
+
+1. In Discover, drag right to like or left to pass. You can also use the buttons or the arrow keys while a card is in view.
+2. On a fresh run, like up to four cards. At least one will open the “It’s a match!” dialog.
+3. Select **View matches**, reload, and open **Matches** again. The match is still there. In **Discover**, the deck picks up where you left off.
+4. **Home** is a blank placeholder. After the last swipe, Discover shows “You're all caught up.”
+
+## API
+
+| Method and path | Request | Response |
+| --- | --- | --- |
+| `GET /feed` | — | `profiles` with unswiped public profiles |
+| `POST /swipe` | `{"profileId":"p1","direction":"like"}` or `"pass"` for direction | `createdMatch` plus the public `match` profile when a match is created |
+| `GET /matches` | — | `matches` with mutually matched public profiles |
+
+The first valid swipe is final. Repeating the same decision returns `{"createdMatch":false}`. Trying the opposite decision returns HTTP 409. The UI locks the current card while saving. If the response fails, it reloads the feed to find out whether the swipe went through. API responses disable caching.
+
+## Privacy and storage
+
+- Incoming likes are generated on the server and stored outside the public folder. Only reciprocal likes appear in Matches. Every pass returns the same payload, regardless of incoming likes.
+- Decisions are persisted in the git-ignored `.data/state.json`, updated with an atomic file replacement. To start a fresh demo, stop the server and remove that file, or point `COY_DATA_FILE` to a new writable path.
+- Local JSON storage supports one server process with a writable disk. Everyone using the same instance shares the single demo user. Restarts preserve decisions and matches when they reuse the same file. Multi-instance hosting would need shared transactional storage, and ephemeral filesystems can lose the demo state.
+
+## Test and run the production build
 
 ```sh
 npm test
@@ -19,39 +44,16 @@ npm run build
 npm start
 ```
 
-The optional Chromium browser suite starts its own production server with isolated test data. Run it after the build.
+Stop the development server first if it's using port 3000. The optional browser suite starts its own production server and uses a temporary data file.
 
 ```sh
 npx playwright install chromium
 npm run test:browser
 ```
 
-To use an installed Edge instead, set `COY_BROWSER_CHANNEL=msedge` for the test command (PowerShell example below).
+With Edge already installed, PowerShell users can run the suite this way.
 
 ```powershell
 $env:COY_BROWSER_CHANNEL = 'msedge'
 npm run test:browser
 ```
-
-## Demo
-
-1. Discover opens on a single profile card. Drag right to like or left to pass. With a keyboard, tab to Pass or Like and press Enter, Space, or the corresponding arrow key.
-2. On a fresh datastore, like the first four profiles until the mutual-match dialog appears; at least one of these four has already liked the demo user.
-3. Open Matches from the dialog, then reload. Open Matches again: the mutual match is still there. Return to Discover: already-swiped profiles stay out of the deck.
-4. Home is a blank placeholder. Once all profiles are swiped, Discover shows an empty state.
-
-## API
-
-| Method and path | Request | Response |
-| --- | --- | --- |
-| GET /feed | None | `{ profiles: [...] }` with unswiped public profile fields |
-| POST /swipe | `{ profileId: "p1", direction: "like" }` (`pass` also supported) | `{ createdMatch: false }` or `{ createdMatch: true, match: {...} }` |
-| GET /matches | None | `{ matches: [...] }` with mutually matched public profiles |
-
-The server validates IDs and choices. An identical retry reports no new match. A conflicting retry returns 409. The UI pauses navigation and additional decisions while a swipe is pending. If the response fails, it checks the feed before deciding whether to advance or keep the card. API responses disable caching.
-
-## Privacy and storage
-
-- Incoming likes are generated on the server and stored outside the public folder. Only reciprocal likes appear in Matches. Every pass returns the same payload, regardless of incoming likes.
-- Decisions are persisted in the git-ignored `.data/state.json`, updated with an atomic file replacement. To start a fresh demo, stop the server and remove that file, or point `COY_DATA_FILE` to a new writable path.
-- Local JSON storage supports one server process with a writable disk. Everyone using the same instance shares the single demo user. Restarts preserve decisions and matches when they reuse the same file. Multi-instance hosting would need shared transactional storage, and ephemeral filesystems can lose the demo state.
